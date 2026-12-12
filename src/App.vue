@@ -1,23 +1,40 @@
 <template>
+  <a class="skip" href="#main" @click.prevent="$refs.main.focus()">Skip to content</a>
   <TopNav />
-  <router-view
-    :orders="orders"
-    :products="products"
-    @fetchOrders="fetchOrders"
-    @completeOrder="completeOrder"
-    @addProductsToList="addProductsToList"
-    @updateProductInList="updateProductInList"
-    @getProduct="getProduct"
-    @getProducts="getProducts"
-  ></router-view>
+  <main id="main" tabindex="-1" ref="main">
+    <header class="page-head">
+      <h1>{{ $route.name }}</h1>
+      <button v-if="queuePage" @click="fetchOrders" :disabled="queueState === 'loading'">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/></svg>
+        Refresh
+      </button>
+      <router-link v-if="$route.name === 'Products'" class="primary-link" to="/product/add">Add product</router-link>
+    </header>
+    <p v-if="saved" role="status" class="feedback">Product saved.</p>
+    <p v-if="catalogueState === 'loading'" role="status">Loading products…</p>
+    <div v-else-if="catalogueState === 'error'" role="alert" class="problem">
+      We couldn’t load the product information.
+      <button class="secondary" @click="loadCatalogue">Try again</button>
+      <router-link v-if="$route.params.id" to="/products">Back to products</router-link>
+    </div>
+    <router-view v-else
+      v-bind="queuePage ? { queueState, updatedAt } : {}"
+      :orders="orders"
+      :products="products"
+      @fetchOrders="fetchOrders"
+      @fulfilled="removeOrder"
+      :key="$route.path"
+      :product="product"
+      @saved="showSavedProduct"
+    />
+  </main>
 </template>
 
 <script>
+import { fetchQueue } from './orders';
 import TopNav from './components/TopNav.vue';
 
-const productServiceUrl = "/products/";
-const singleProductServiceUrl = "/product/";
-const makelineServiceUrl = "/makeline/";
+import { readProducts, readProduct } from './products';
 
 export default {
   name: 'App',
@@ -26,229 +43,82 @@ export default {
   },
   data() {
     return {
+      fetching: false,
       orders: [],
+      queueState: 'loading',
+      updatedAt: '',
       products: [],
-      product: {}
+      product: null,
+      saved: false,
+      catalogueState: '',
+      requestId: 0
     }
   },
-  mounted() {
-    this.getProducts();
+  computed: {
+    queuePage() {
+      return ['Overview', 'Orders'].includes(this.$route.name);
+    }
+  },
+  watch: {
+    $route(route, previous) {
+      document.title = route.name + ' | RetailOps';
+      if (route.path === previous.path) return;
+      if (previous.name) this.$nextTick(() => {
+        this.$refs.main.focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      });
+      this.loadCatalogue();
+    }
   },
   methods: {
-    async addProductsToList(newProduct) {
-      this.products.push(newProduct);
+    showSavedProduct(product) {
+      this.product = product;
+      this.saved = true;
+      this.$router.push('/product/' + product.id);
     },
-    async updateProductInList(updatedProduct) {
-      const index = this.products.findIndex(product => product.id === updatedProduct.id);
-      this.products[index] = updatedProduct;
-    },
-    async getProduct(id) {
-      fetch(`${singleProductServiceUrl}${id}`)
-        .then(response => response.json())
-        .then(product => {
-          this.product.id = product.id
-          this.product.name = product.name
-          this.product.image = product.image
-          this.product.description = product.description
-          this.product.price = product.price
-        })
-        .catch(error => {
-          console.log(error)
-          alert('Error occurred while fetching product')
-        })
-    },
-    async getProducts() {
-      fetch(`${productServiceUrl}`)
-        .then(response => response.json())
-        .then(products => {
-          this.products = products
-        })
-        .catch(error => {
-          console.log(error)
-          alert('Error occurred while fetching products')
-        })
+    async loadCatalogue() {
+      const { name, params } = this.$route;
+      const requestId = ++this.requestId;
+      this.catalogueState = '';
+      if (this.saved && name === 'Product details' && this.product.id === Number(params.id)) return;
+      this.saved = false;
+      this.product = null;
+      const forOrder = name === 'Order details';
+      if (!['Products', 'Product details', 'Edit product'].includes(name) && !forOrder) return;
+      // Product names are optional when reviewing an order.
+      if (!forOrder) this.catalogueState = 'loading';
+      try {
+        const single = name === 'Product details' || name === 'Edit product';
+        const result = single ? await readProduct(params.id) : await readProducts();
+        if (requestId !== this.requestId) return;
+        if (single) this.product = result;
+        else this.products = result;
+        this.catalogueState = '';
+      } catch {
+        if (requestId !== this.requestId) return;
+        if (forOrder) this.products = [];
+        else this.catalogueState = 'error';
+      }
     },
     async fetchOrders() {
-      await fetch(`${makelineServiceUrl}order/fetch`)
-        .then(response => response.json())
-        .then(data => {
-          console.log(data)
-          if (data) {
-            this.orders = data;
-          } else {
-            console.log('No orders from server');
-          }
-        })
-        .catch(error => console.error(error));
+      if (this.fetching) return;
+      this.fetching = true;
+      this.queueState = 'loading';
+      try {
+        this.orders = await fetchQueue();
+        this.updatedAt = new Date().toLocaleTimeString('en-CA', {
+          hour: 'numeric', minute: '2-digit'
+        });
+        this.queueState = 'ready';
+      } catch {
+        this.queueState = 'error';
+      } finally {
+        this.fetching = false;
+      }
     },
-    async completeOrder(orderId) {      
-      // get the order and update the status
-      const order = this.orders.find(order => order.orderId === orderId);
-      const orderObject = JSON.stringify({ ...order, status: 2 });
-
-      await fetch(`${makelineServiceUrl}order`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: orderObject
-      })
-        .then(response => {
-          if (!response.ok) {
-            alert('Error occurred while processing order')
-          } else {
-            alert('Order successfully processed')
-            // remove the order from the list
-            this.orders = this.orders.filter(order => order.orderId !== orderId);
-            this.$router.go(-1);
-          }
-        })
-        .catch(error => {
-          console.log(error)
-          alert('Error occurred while processing order')
-        })
+    removeOrder(id) {
+      this.orders = this.orders.filter(order => order.orderId !== id);
     }
-  },
+  }
 }
 </script>
-
-<style>
-#app {
-  font-family: Avenir, Helvetica, Arial, sans-serif;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-align: center;
-  color: #2c3e50;
-  margin-top: 120px;
-  padding: 1rem;
-}
-
-footer {
-  position: fixed;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  background-color: #333;
-  color: #fff;
-  padding: 1rem;
-  margin: 0;
-}
-
-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-ul {
-  display: flex;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-li {
-  margin: 0 1rem;
-}
-
-a {
-  color: #fff;
-  text-decoration: none;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  border-spacing: 0;
-}
-
-th,
-td {
-  padding: 8px;
-  text-align: left;
-  border-bottom: 1px solid #ddd;
-}
-
-.order-detail {
-  text-align: left;
-}
-
-button {
-  padding: 10px;
-  background-color: #005f8b;
-  color: #fff;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  height: 42px;
-}
-
-button:hover {
-  background-color: #005f8b;
-}
-
-.action-button {
-  float: right;
-}
-
-.product-detail {
-  text-align: left;
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1rem;
-  margin: 2rem auto;
-}
-
-.product-form {
-  display: flex;
-  flex-direction: column;
-  align-items: left;
-  justify-content: center;
-  margin: 2rem auto;
-  width: 50%;
-}
-
-.form-row {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 10px;
-}
-
-.ai-button {
-  margin-left: 10px;
-  padding: 10px 10px;
-  border-radius: 5px;
-  border: none;
-  background-color: #007acc;
-  color: #fff;
-  cursor: pointer;
-}
-
-.ai-button:hover {
-  background-color: #005f8b;
-}
-
-textarea {
-  width: 100%;
-  padding: 5px;
-  border-radius: 5px;
-  border: 1px solid #ccc;
-}
-
-label {
-  text-align: right;
-  margin-right: 10px;
-  width: 100px;
-  font-weight: bold;
-}
-
-input {
-  width: 100%;
-  padding: 5px;
-  border-radius: 5px;
-  border: 1px solid #ccc;
-}
-</style>

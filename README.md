@@ -1,59 +1,36 @@
-# store-admin
+# RetailOps | Best Buy store admin
 
-This is a Vue.js app that simulates a store admin portal where users can manually process orders, and manage products. It is meant to be used in conjunction with the product-service and makeline-service.
+Employees use this Vue 3 app to review pending orders, confirm fulfillment and manage the electronics catalogue. Managers can open Analytics to review fulfilled sales once a reporting source is connected. The app has no authentication or role enforcement.
 
-## Running the app locally
+[Project handoff and test results](docs/handoff.md) · [Proposed analytics response](docs/analytics.md)
 
-### Prerequisites
+## Run locally
 
-- [Node.js](https://nodejs.org/en/download/)
-- [Vue CLI Service](https://cli.vuejs.org/guide/cli-service.html)
-- [Docker](https://docs.docker.com/get-docker/)
-- [Docker Compose](https://docs.docker.com/compose/install/)
-- [OpenAI API Key](https://beta.openai.com/docs/developer-quickstart/your-api-keys)
-- [Azure OpenAI API Key](https://azure.microsoft.com/products/cognitive-services/openai-service/)
+Use Node.js and npm in the `bestbuy-store-admin` directory. The frontend was tested with Node 22.23.1. The Dockerfile uses Node 24 for its build stage.
 
-### Running the app
-To run the necessary services, clone the repo, open a terminal, and navigate to the repo directory.
+1. Start the Rust product service for catalogue work. Order processing also needs the Go makeline service, its queue and its database. To place a test order, use the customer storefront and order service. The admin bundles its own catalogue images.
+2. Check the two service URLs in the ignored `.env.local` file. Keep the trailing slashes. These examples assume both services run locally.
 
-If you have access to OpenAI or Azure OpenAI, open the `docker-compose.yml` file, uncomment the `ai-services` block, and add your OpenAI or Azure OpenAI credentials.
+   ```dotenv
+   VUE_APP_PRODUCT_SERVICE_URL=http://localhost:3002/
+   VUE_APP_MAKELINE_SERVICE_URL=http://localhost:3001/
+   ```
 
-> IMPORTANT: When filling in the values, do not put the value in double-quotes.
+3. For a fresh checkout, run `npm ci`. Start the development server with `npm run serve`. Restart it after changing environment variables.
+4. Open [Overview](http://localhost:8081/#/), [Orders](http://localhost:8081/#/orders), [Products](http://localhost:8081/#/products) or [Analytics](http://localhost:8081/#/analytics). Loading Overview or Orders asks makeline to collect queued messages and return pending orders. Use a test environment for demos.
 
-```yaml
-environment:
-  - USE_AZURE_OPENAI=True # set to False if you are not using Azure OpenAI
-  - AZURE_OPENAI_DEPLOYMENT_NAME= # required if using Azure OpenAI
-  - AZURE_OPENAI_ENDPOINT= # required if using Azure OpenAI
-  - OPENAI_API_KEY= # always required
-  - OPENAI_ORG_ID= # required if using OpenAI
-```
+The included Compose file references Lab 8 images and a virtual customer. Check the image versions before using it for the electronics demo. The local Vue proxy reads the service URLs above. The container uses service names from [nginx.conf](nginx.conf).
 
-Then run the following command:
+Manual product editing needs no AI keys. The form shows generation controls only when the product service reports those capabilities. Keep credentials out of frontend variables and source control.
+
+## Check the build
 
 ```bash
-docker compose up
+npm run lint -- --no-fix
+npm run build
+curl -i http://localhost:8081/health
 ```
 
-With the services running, open a new terminal and navigate to the `store-admin` directory. Then run the following commands:
+The build writes static files to `dist/`. Run the health check while the server is running. A successful response confirms the admin server is responding. Verify each backend separately.
 
-```bash
-export VUE_APP_PRODUCT_SERVICE_URL=http://localhost:3002/
-export VUE_APP_MAKELINE_SERVICE_URL=http://localhost:3001/
-
-npm install
-npm run serve
-```
-
-When the app is running, you should see output similar to the following:
-
-```text
-  App running at:
-  - Local:   http://localhost:8081/ 
-  - Network: http://192.168.0.144:8081/
-
-  Note that the development build is not optimized.
-  To create a production build, run npm run build.
-```
-
-Open a browser and navigate to `http://localhost:8081/`. You should see the store admin app running.
+Analytics stays disconnected unless a reporting path is configured at build time. See the [reporting contract](docs/analytics.md) before enabling it.

@@ -1,136 +1,50 @@
 <template>
-  <nav>
-    <div class="logo">
-      <a href="/">
-        <img src="/algonquin-pet-store.png" alt="Algonquin Pet Store Logo">
-      </a>
-      Admin Portal
+  <aside @keydown.esc="closeMenu">
+    <div class="brand">
+      <img src="/tag.svg" width="34" height="34" alt="">
+      <div>RetailOps<small>Best Buy</small></div>
+      <button ref="toggle" class="toggle" aria-controls="navigation"
+              :aria-expanded="open" @click="open = !open">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <path :d="open ? 'M5 5L19 19M19 5L5 19' : 'M3 5H21M3 12H21M3 19H21'"/>
+        </svg>
+        Menu
+      </button>
     </div>
-    <ul class="nav-links" :class="{ 'nav-links--open': isNavOpen }">
-      <li><router-link to="/orders" @click="closeNav">Orders</router-link></li>
-      <li><router-link to="/products" @click="closeNav">Products</router-link></li>
-    </ul>
-    <button class="hamburger" @click="toggleNav">
-      <span class="hamburger-icon"></span>
-    </button>
-  </nav>
+    <nav id="navigation" aria-label="Main" :class="{ open }">
+      <router-link v-for="link in links" :key="link.to" :to="link.to"
+                   :class="{ selected: link.match.test($route.path) }"
+                   @click="selectPage(link.to)">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path :d="link.icon"/></svg>
+        {{ link.label }}
+      </router-link>
+    </nav>
+  </aside>
 </template>
 
 <script>
 export default {
-  name: 'TopNav',
   data() {
     return {
-      isNavOpen: false
+      open: false,
+      links: [
+        { label: 'Overview', to: '/', match: /^\/$/, icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
+        { label: 'Orders', to: '/orders', match: /^\/order/, icon: 'M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6M9 16h4' },
+        { label: 'Products', to: '/products', match: /^\/product/, icon: 'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4.5l9 5' },
+        { label: 'Analytics', to: '/analytics', match: /^\/analytics$/, icon: 'M3 3v18h18M8 16v-5M13 16V5M18 16V9' }
+      ]
     }
   },
   methods: {
-    toggleNav() {
-      this.isNavOpen = !this.isNavOpen
+    selectPage(path) {
+      if (this.open && this.$route.path === path) this.$refs.toggle.focus()
+      this.open = false
     },
-    closeNav() {
-      this.isNavOpen = false
+    closeMenu() {
+      if (!this.open) return
+      this.open = false
+      this.$refs.toggle.focus()
     }
   }
 }
 </script>
-
-<style scoped>
-nav {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  background-color: #333;
-  color: #fff;
-  padding-top: 0.5rem;
-  padding-left: 1rem;
-  padding-right: 1rem;
-  padding-bottom: 1px;
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  font-size: 1.5rem;
-  font-weight: bold;
-}
-
-nav img {
-  padding-right: 15px;
-  width: 100px;
-  height: auto;
-  align-self: center;
-}
-
-.nav-links {
-  display: flex;
-  list-style: none;
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-}
-
-.hamburger {
-  display: none;
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0;
-  margin: 0;
-  margin-top: -40px;
-}
-
-.hamburger-icon {
-  display: block;
-  width: 20px;
-  height: 2px;
-  background-color: #fff;
-  position: relative;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.hamburger-icon::before,
-.hamburger-icon::after {
-  content: '';
-  display: block;
-  width: 20px;
-  height: 2px;
-  background-color: #fff;
-  position: absolute;
-  left: 0;
-}
-
-.hamburger-icon::before {
-  top: -6px;
-}
-
-.hamburger-icon::after {
-  bottom: -6px;
-}
-
-@media (max-width: 768px) {
-  .nav-links {
-    display: none;
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    background-color: #333;
-    padding: 1rem;
-  }
-
-  .nav-links--open {
-    display: block;
-  }
-
-  .nav-links--open li {
-    padding: 0.5rem 0;
-  }
-
-  .hamburger {
-    display: block;
-  }
-}
-</style>

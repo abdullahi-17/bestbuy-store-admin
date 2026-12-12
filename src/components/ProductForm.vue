@@ -1,324 +1,128 @@
 <template>
-  <div class="action-button">
-    <button :disabled="isLoadingImage || isLoadingDescription" @click="saveProduct" class="button">Save Product</button>
-  </div>
-  <br/>
-  <div v-if="showValidationErrors" class="error">
-    <br/>
-    <ul v-for="error in validationErrors" :key="error">
-      <li>{{ error }}</li>
-    </ul>
-  </div>
-  <div class="product-form">
-    <table>
-      <tr>
-        <td><label for="product-name">Name</label></td>
-        <td><input id="product-name" placeholder="Product Name" v-model="product.name" /></td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <td><label for="product-price">Price</label></td>
-        <td><input id="product-price" placeholder="Product Price" v-model="product.price" type="number" step="0.01" /></td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <td><label for="product-tags">Keywords</label></td>
-        <td><input id="product-tags" placeholder="Product Keywords" v-model="product.tags" /></td>
-        <td></td>
-      </tr>
-
-      <tr>
-        <td><label for="product-description">Description</label></td>
-        <td>
-          <textarea rows="8" id="product-description" placeholder="Product Description" v-model="product.description" />
-          <input type="hidden" id="product-id" placeholder="Product ID" v-model="product.id" />
-        </td>
-        <td>
-          <button :disabled="isLoadingDescription" @click="generateDescription" class="ai-button" v-show="aiCapabilities.includes('description')">{{ isLoadingDescription ? 'Writing…' : 'Ask AI Assistant' }}</button>
-        </td>
-      </tr>
-
-      <tr>
-        <td><label for="product-image">Image</label></td>
-        <td>
-          <input id="product-image-text" placeholder="Product Image" v-model="product.image" v-show="!aiCapabilities.includes('image')"/>
-          <div id="product-image-container" class="image-container" :class="{ loading: isLoadingImage }" style="display: flex; align-items: center;" v-show="aiCapabilities.includes('image')">
-            <img v-if="product.image" :src="product.image" alt="Product Image" />
-            <div class="overlay">{{ overlayText }}</div>
-          </div>
-        </td>
-        <td>
-          <button :disabled="isLoadingImage" id="product-image-btn" @click="generateImage" class="ai-button" v-show="aiCapabilities.includes('image')">Generate Image</button>
-        </td>
-      </tr>
-    </table>
-  </div>
+  <form class="product-page" @submit.prevent="save">
+    <router-link :to="back">← {{ draft.id ? 'Back to product' : 'Back to products' }}</router-link>
+    <div class="panel editor">
+      <fieldset class="fields" :disabled="saving">
+        <h2>{{ draft.id ? 'Product #' + draft.id : 'Product information' }}</h2>
+        <label>Name
+          <input v-model="draft.name" required pattern=".*\S.*" name="name">
+        </label>
+        <label>Price (CAD)
+          <input v-model.number="draft.price" type="number" inputmode="decimal" min="0.01" step="0.01" required name="price">
+        </label>
+        <label v-if="capabilities.includes('description')">Keywords for AI (optional)
+          <input v-model="keywords" placeholder="Separate keywords with commas">
+        </label>
+        <label>Description
+          <textarea v-model="draft.description" rows="6" required :readonly="generating === 'description'"></textarea>
+        </label>
+        <button v-if="capabilities.includes('description')" type="button" class="secondary"
+                :disabled="busy" @click="generate('description')">Generate description</button>
+      </fieldset>
+      <fieldset class="fields" :disabled="saving">
+        <h2>Product photo</h2>
+        <ProductImage :path="draft.image" :name="draft.name" />
+        <label>Image URL or path (optional)
+          <input v-model.trim="draft.image" name="image" aria-describedby="image-help" :readonly="generating === 'image'">
+        </label>
+        <p id="image-help" class="meta">Use an HTTPS image link or an existing path such as /products/ps5.jpg.</p>
+        <button v-if="capabilities.includes('image')" type="button" class="secondary"
+                :disabled="busy" @click="generate('image')">Generate image</button>
+      </fieldset>
+      <div class="save-row">
+        <p v-if="error" ref="error" tabindex="-1" role="alert">{{ error }}</p>
+        <span role="status">{{ generating ? 'Generating ' + generating + '…' : '' }}</span>
+        <router-link :to="back">Cancel</router-link>
+        <button type="submit" :disabled="busy">{{ saving ? 'Saving…' : 'Save product' }}</button>
+      </div>
+    </div>
+  </form>
 </template>
 
 <script>
-  const aiServiceUrl = '/ai/';
-  const productServiceUrl = '/product/';
-  
-  async function readResponse(response) {
-    const text = await response.text();
-    let data;
-    try { data = JSON.parse(text); } catch { data = {}; }
-    if (!response.ok) {
-      const message = data.detail || data.error;
-      throw new Error(typeof message === 'string' ? message : 'Request failed (HTTP ' + response.status + ')');
+import ProductImage from './ProductImage.vue'
+import { imageSource, request, saveProduct } from '../products'
+
+export default {
+  components: { ProductImage },
+  props: { product: Object },
+  emits: ['saved'],
+  data() {
+    const { id, name, price, description, image } = this.product ||
+      { id: 0, name: '', price: '', description: '', image: '' }
+    return {
+      draft: { id, name, price, description, image },
+      capabilities: [], keywords: '', generating: '', saving: false, error: ''
     }
-    return data;
-  }
-
-  export default {
-    name: 'ProductForm',
-    props: ['products'],
-    emits: ['addProductsToList','updateProductInList'],
-    data() {
-      return {
-        product: {
-          id: 0,
-          name: '',
-          image: '/placeholder.png',
-          description: '',
-          price: 0.00,
-          tags: ''
-        },
-        aiCapabilities: [],
-        showValidationErrors: false,
-        isLoadingImage: false,
-        isLoadingDescription: false,
-        overlayText: ''
+  },
+  computed: {
+    back() { return this.draft.id ? '/product/' + this.draft.id : '/products' },
+    busy() { return this.saving || !!this.generating }
+  },
+  watch: {
+    error(message) {
+      if (message) this.$nextTick(() => this.$refs.error?.focus())
+    }
+  },
+  async mounted() {
+    try {
+      const health = await request('/ai/health', 'GET', undefined, 5000)
+      if (health.status === 'ok' && Array.isArray(health.capabilities)) {
+        this.capabilities = health.capabilities
+      }
+    } catch {
+      // Manual editing works without the optional AI service.
+      this.capabilities = []
+    }
+  },
+  beforeRouteLeave() {
+    if (this.saving) return false
+  },
+  methods: {
+    async generate(field) {
+      if (this.busy) return
+      const name = this.draft.name.trim()
+      const description = this.draft.description.trim()
+      const tags = this.keywords.split(',').map(tag => tag.trim()).filter(Boolean)
+      if (!name) return this.error = 'Enter a product name first.'
+      if (field === 'description' && !tags.length) return this.error = 'Enter keywords to generate a description.'
+      if (field === 'image' && !description) return this.error = 'Enter a description to generate an image.'
+      this.generating = field
+      this.error = ''
+      try {
+        const body = field === 'description' ? { name, tags } : { name, description }
+        const result = await request('/ai/generate/' + field, 'POST', body, 180000)
+        const value = result[field]
+        if (typeof value !== 'string' || !value.trim() || (field === 'image' && !imageSource(value))) {
+          throw new Error('Invalid response')
+        }
+        this.draft[field] = value
+      } catch {
+        this.error = 'Generation failed. Try again or enter the details manually.'
+      } finally {
+        this.generating = ''
       }
     },
-    mounted() {
-      // if we're editing a product, get the product details
-      if (this.$route.params.id) {
-        // get the product from the products list
-        const product = this.products.find(product => product.id == this.$route.params.id)
-        // copy the product details into the product object
-        this.product = Object.assign({}, product);
-        // add empty tags if the product doesn't have any
-        if (!this.product.tags) {
-          this.product.tags = '';
-        }
+    async save() {
+      if (this.busy) return
+      const name = this.draft.name.trim()
+      const description = this.draft.description.trim()
+      if (!name || !description) return this.error = 'Enter a name and description.'
+      if (this.draft.image && !imageSource(this.draft.image)) {
+        this.error = 'Use an HTTPS image link or a /products/ image path.'
+        return
       }
-
-      fetch(`${aiServiceUrl}health`)
-        .then(readResponse)
-        .then(data => {
-          if (data.status === 'ok') {
-            console.log('ai service health is ok');
-            this.aiCapabilities = data.capabilities;
-          } else {
-            console.log('ai service health is not ok');
-          }
-        })
-        .catch(error => {
-          console.log('error occured when evaluating ai service health');
-          console.log(error)
-        })
-    },
-    computed: {
-      validationErrors() {
-        let errors = [];
-        if (this.product.name.length === 0) {
-          errors.push('Please enter a value for the name field');
-        }
-
-        if (this.product.description.length === 0) {
-          errors.push('Please enter a value for the description field');
-        }
-
-        if (this.product.price <= 0) {
-          errors.push('Please enter a value greater than 0 for the price field');
-        }
-
-        return errors;
-      }
-    },
-    methods: {
-      generateDescription() {
-        // ensure the tag has a value
-        if (this.product.tags.length === 0) {
-          alert('Please enter a value for the keywords field')
-          return;
-        }
-
-        this.isLoadingDescription = true;
-
-        let requestBody = {
-          name: this.product.name,
-          tags: this.product.tags.split(',').map(tag => tag.trim())
-        }
-
-        console.log(requestBody);
-
-        fetch(`${aiServiceUrl}generate/description`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(requestBody)
-        })
-          .then(readResponse)
-          .then(product => {
-            this.product.description = product.description
-          })
-          .catch(error => {
-            console.log(error)
-            alert(error.message)
-          })
-          .finally(() => {
-            this.isLoadingDescription = false;
-          })
-      },
-      generateImage() {
-        // ensure the tag has a value
-        if (this.product.description === "") {
-          alert('Please enter a product description')
-          return;
-        }
-
-        this.isLoadingImage = true;
-        this.overlayText = 'Drawing...';
-
-        let requestBody = {
-          name: this.product.name,
-          description: this.product.description
-        }
-
-        console.log(requestBody);
-
-        fetch(`${aiServiceUrl}generate/image`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(requestBody)
-        })
-          .then(readResponse)
-          .then(product => {
-            this.overlayText = 'Downloading...';
-            this.product.image = product.image
-          })
-          .catch(error => {
-            console.log(error)
-            alert(error.message)
-          })
-          .finally(() => {
-            this.isLoadingImage = false;
-          })
-      },
-      saveProduct() {
-        if (this.validationErrors.length > 0) {
-          this.showValidationErrors = true;
-          return;
-        }
-
-        // default to updates
-        let method = 'PUT';
-
-        // get the path of the current request
-        let path = this.$route.path;
-        if (path.includes('add')) {
-          method = 'POST';
-        }
-
-        // ensure product.price is not wrapped in quotes
-        this.product.price = parseFloat(this.product.price);
-
-        // upsert the product
-        fetch(`${productServiceUrl}`, {
-          method: method,
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(this.product)
-        })
-          .then(readResponse)
-          .then(product => {
-            alert('Product saved successfully')            
-            // update or add the product to the list
-            if (method === 'PUT') {
-              this.$emit('updateProductInList', this.product);
-            } else {
-              this.$emit('addProductsToList', product);
-            }
-            // route to product detail
-            this.$router.push(`/product/${product.id}`);
-          })
-          .catch(error => {
-            console.log(error)
-            alert(error.message)
-          })
+      this.error = ''
+      this.saving = true
+      try {
+        const saved = await saveProduct({ ...this.draft, name, description })
+        this.saving = false
+        this.$emit('saved', saved)
+      } catch {
+        this.error = 'We couldn’t confirm the save. Check the catalogue before trying again.'
+        this.saving = false
       }
     }
   }
+}
 </script>
-
-<style scoped>
-ul {
-  justify-content: center;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  width: 100%;
-  color: #ff0000;
-}
-
-img {
-  width: 100%;
-}
-
-table {
-  border-collapse: collapse;
-}
-
-td {
-  vertical-align: center;
-  border: none;
-}
-
-.product-form {
-  display: flex;
-  justify-content: center;
-}
-
-.product-form input {
-  padding: 5px;
-  margin: 5px;
-}
-
-.ai-button {
-  height: 60px;
-}
-
-.image-container {
-  position: relative;
-  width: 102%;
-}
-
-.overlay {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(0, 0, 0, 0.5);
-  color: white;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  font-size: x-large;
-  font-weight: bolder;
-}
-
-.image-container.loading .overlay {
-  opacity: 1;
-}
-</style>
