@@ -27,171 +27,53 @@ module.exports = defineConfig({
         res.send({ status: 'ok', version: version})
       })
 
-      // Get all orders
-      devServer.app.get('/makeline/order/fetch', (_, res) => {
-        console.log(MAKELINE_SERVICE_URL)
-        fetch(`${MAKELINE_SERVICE_URL}order/fetch`)
-        .then(response => response.json())
-        .then(orders => {
-          res.send(orders)
-        })
-        .catch(error => console.error(error));
-
-      })
-
-      // Get a single order by id
-      devServer.app.get('/makeline/order/:id', (_, res) => {
-        fetch(`${MAKELINE_SERVICE_URL}order/${_.params.id}`)
-          .then(response => response.json())
-          .then(order => {
-            res.send(order)
+      // Preserve makeline's status even when an update has no response body.
+      async function forwardOrder(req, res) {
+        const id = req.params.id
+        if (id && !/^\d+$/.test(id)) return res.sendStatus(400)
+        const path = id || (req.method === 'GET' ? 'fetch' : '')
+        try {
+          const response = await fetch(MAKELINE_SERVICE_URL + 'order' + (path ? '/' + path : ''), {
+            method: req.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: req.method === 'PUT' ? JSON.stringify(req.body) : undefined
           })
-          .catch(error => {
-            console.log(error)
-            // alert('Error occurred while fetching products')
-          })
+          const body = await response.text()
+          res.status(response.status).type('json').send(body)
+        } catch {
+          res.sendStatus(502)
+        }
+      }
 
-      });
+      devServer.app.get('/makeline/order/fetch', forwardOrder)
+      devServer.app.get('/makeline/order/:id', forwardOrder)
+      devServer.app.put('/makeline/order', forwardOrder)
 
-      // Manually process an order
-      devServer.app.put('/makeline/order', (req, res) => {
-        const order = req.body
-        console.log(order)
+      // Return Rust's status even when validation errors are plain text.
+      async function forwardProduct(req, res) {
+        const id = req.params.id
+        if (id && !/^\d+$/.test(id)) return res.sendStatus(400)
+        const path = req.path.startsWith('/ai/') ? req.path.slice(1) : id || ''
+        try {
+          const response = await fetch(PRODUCT_SERVICE_URL + path, {
+            method: req.method,
+            headers: { 'Content-Type': 'application/json' },
+            body: req.method === 'GET' ? undefined : JSON.stringify(req.body)
+          })
+          const body = await response.text()
+          res.status(response.status).type(response.ok ? 'json' : 'text').send(body)
+        } catch {
+          res.sendStatus(502)
+        }
+      }
 
-        fetch(`${MAKELINE_SERVICE_URL}order`, {
-          method: 'PUT',
-          body: JSON.stringify(order),
-          headers: { 'Content-Type': 'application/json' }
-        })
-          .then(response => res.send(response))
-          .catch(error => {
-            console.log(error)
-            // alert('Error occurred while posting order')
-          })
-      })
-
-      // Get all products
-      devServer.app.get('/products', (_, res) => {
-        fetch(`${PRODUCT_SERVICE_URL}`)
-          .then(response => response.json())
-          .then(products => {
-            res.send(products)
-          })
-          .catch(error => {
-            console.log(error)
-            // alert('Error occurred while fetching products')
-          })
-      });
-
-      // Get a single product by id
-      devServer.app.get('/product/:id', (_, res) => {
-        fetch(`${PRODUCT_SERVICE_URL}${_.params.id}`)
-          .then(response => response.json())
-          .then(products => {
-            res.send(products)
-          })
-          .catch(error => {
-            console.log(error)
-            // alert('Error occurred while fetching products')
-          })
-      });
-
-      // Add product
-      devServer.app.post('/product', (req, res) => {
-        console.log('Add product')
-        const product = req.body
-        console.log(product)
-
-        fetch(`${PRODUCT_SERVICE_URL}`, {
-          method: 'POST',
-          body: JSON.stringify(product),
-          headers: { 'Content-Type': 'application/json' }
-        })
-          .then(response => response.json())
-          .then(product => {
-            console.log(product);
-            res.send(product)
-          })
-          .catch(error => {
-            console.log(error)
-          })
-      })
-
-      // Update product
-      devServer.app.put('/product', (req, res) => {
-        console.log('Update product')
-        const product = req.body
-        console.log(product)
-
-        fetch(`${PRODUCT_SERVICE_URL}`, {
-          method: 'PUT',
-          body: JSON.stringify(product),
-          headers: { 'Content-Type': 'application/json' }
-        })
-          .then(response => response.json())
-          .then(product => {
-            console.log(product);
-            res.send(product)
-          })
-          .catch(error => {
-            console.log(error)
-          })
-      })
-
-      // Get AI service health
-      devServer.app.get('/ai/health', (_, res) => {
-        fetch(`${PRODUCT_SERVICE_URL}ai/health`)
-          .then(response => response.json())
-          .then(health => {
-            res.send(health);
-          })
-          .catch(error => {
-            console.error(error);
-            res.status(500).send('Health check failed');
-          });
-      })
-
-      // Generate product description
-      devServer.app.post('/ai/generate/description', (req, res) => {
-        console.log('Generating product description')
-        const product = req.body
-        console.log(product)
-
-        fetch(`${PRODUCT_SERVICE_URL}ai/generate/description`, {
-          method: 'POST',
-          body: JSON.stringify(product),
-          headers: { 'Content-Type': 'application/json' }
-        })
-          .then(response => response.json())
-          .then(description => {
-            console.log(description);
-            res.send(description)
-          })
-          .catch(error => {
-            console.log(error)
-          })
-      })
-
-      // Generate product image
-      devServer.app.post('/ai/generate/image', (req, res) => {
-        console.log('Generating product image')
-        const product = req.body
-        console.log(product)
-
-        fetch(`${PRODUCT_SERVICE_URL}ai/generate/image`, {
-          method: 'POST',
-          body: JSON.stringify(product),
-          headers: { 'Content-Type': 'application/json' }
-        })
-          .then(response => response.json())
-          .then(image => {
-            console.log(image);
-            res.send(image)
-          })
-          .catch(error => {
-            console.log(error)
-          })
-      })
+      devServer.app.get('/products', forwardProduct)
+      devServer.app.get('/product/:id', forwardProduct)
+      devServer.app.post('/product', forwardProduct)
+      devServer.app.put('/product', forwardProduct)
+      devServer.app.get('/ai/health', forwardProduct)
+      devServer.app.post('/ai/generate/description', forwardProduct)
+      devServer.app.post('/ai/generate/image', forwardProduct)
 
       return middlewares;
     }
