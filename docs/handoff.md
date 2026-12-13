@@ -1,6 +1,6 @@
-# RetailOps dashboard handoff
+# Store Admin design and local tests
 
-The frontend work is on `feature/admin-dashboard` in `bestbuy-store-admin`. This handoff covers the local changes relative to `1b40d2e`. No release or deployment is recorded here.
+I developed the dashboard on `feature/admin-dashboard` in `bestbuy-store-admin`. These tests cover the local changes since `1b40d2e` and predate the AKS rollout.
 
 ## What to demonstrate
 
@@ -16,7 +16,7 @@ The frontend work is on `feature/admin-dashboard` in `bestbuy-store-admin`. This
 - Makeline returns pending orders only. The UI labels 0 as Pending, 1 as Processing and 2 as Complete. It sends the full order with status 2 to `PUT /makeline/order`, disables repeat submission and reads the order back by ID. The local queue removes it after the service confirms completion. After an uncertain result, check the saved status before retrying.
 - The product form uses GET by ID, POST for creation and PUT for edits. It retains the draft on a failed save. The admin maps storefront image paths to its own `/catalogue/` directory for display. Rust currently stores edits in memory, so they may disappear after a restart.
 - Product IDs 1 through 12 use the storefront’s category mapping. Other products fall back to Other unless a category is supplied. Historical reporting needs the category recorded at sale time.
-- The [reporting contract](analytics.md) separates unavailable fields, measured zeroes and empty results. There is no live reporting source or role-based access control.
+- The [reporting contract](analytics.md) separates unavailable fields, measured zeroes and empty results. The admin has no reporting API or role-based access control.
 
 ## Changed files
 
@@ -46,7 +46,7 @@ These are observations from the review session. The temporary browser checks are
 
 ## Remaining checks and evidence
 
-The project folder did not contain a grading rubric or an assignment-specific AI policy. These are suggested evidence captures. Compare them with the course instructions before submitting. Keep credentials and customer data out of screenshots.
+These optional checks cover the dashboard. Keep credentials and customer data out of screenshots.
 
 - [ ] Capture the storefront confirmation and the corresponding test order in the admin queue. Match the items and quantities.
 - [ ] Capture the pending order ID, item quantities, unit prices, subtotal and confirmation dialog before completing it.
@@ -56,36 +56,6 @@ The project folder did not contain a grading rubric or an assignment-specific AI
 - [ ] Build and run the container with its service names resolvable. Capture the running image, port 8081 health response and a successful proxied request. Repeat against the Kubernetes deployment before removing resources.
 - [ ] Once reporting exists, capture the period, category totals and source records used to verify them. Label simulated previews clearly.
 
-### Backend work
-
-Verify a live order from checkout through queue delivery and database update. Use stable unique order IDs and guard against concurrent completion. Record completion time and category, deduplicate events, aggregate fulfilled sales and expose the report through a read API. Confirm product persistence requirements before relying on edits across restarts.
-
-## Suggested commit messages
-
-Use the messages that match the changes you stage. Include new files and intentional asset deletions. Keep local environment files and build output out of Git.
-
-- `feat(admin): build responsive RetailOps navigation and overview`
-- `feat(admin): verify order fulfillment and preserve failed requests`
-- `feat(admin): add electronics catalogue and manual product editing`
-- `feat(admin): prepare accessible fulfilled sales reports`
-- `docs(admin): document local setup, reporting contract and QA results`
-
-## Pull request draft
-
-**Title** — Build the RetailOps employee dashboard and prepare manager reporting
-
-### Summary
-
-This change adds a pending-order overview, searchable queue and fulfillment confirmation to the Vue admin. Employees can review and edit electronics products without an AI connection. The Analytics page ranks category revenue when a report is available and shows unavailable values until then.
-
-### Verification
-
-Lint and the production build passed. Chromium checks covered responsive layouts, route refreshes, keyboard interactions and error recovery. The local product service supplied 12 products. Order updates, product writes and reporting responses were simulated.
-
-### Remaining work
-
-Verify live fulfillment, container and Kubernetes routing, browser zoom and screen-reader behaviour. Connect the reporting pipeline before using the charts as business evidence.
-
-## AI assistance disclosure draft
+## AI assistance during the dashboard redesign
 
 I used OpenAI Codex to review the starter application, compare three dashboard layouts and implement the design I selected. Codex helped write Vue components, CSS, API handling and documentation. It ran build, lint and browser checks, including tests with simulated service responses. I approved the work in phases. The tests did not establish live order fulfillment, Azure reporting or deployment.

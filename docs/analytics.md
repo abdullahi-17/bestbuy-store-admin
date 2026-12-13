@@ -1,10 +1,10 @@
-# Fulfilled sales report
+# Proposed Store Admin sales report
 
 RetailOps has no reporting endpoint yet. Without a configured path, the Analytics page makes no reporting request. Overview remains the source for the current pending queue. Opening Analytics does not consume queue messages.
 
 ## Proposed connection
 
-Once a reporting API exists, configure `VUE_APP_ANALYTICS_PATH` at build time with a same-origin path such as `/reports/sales`. This example path is not deployed. The admin expects one GET request returning JSON for a reporting period selected by the server. The browser never needs an Azure key. Discuss proxy routing and access control before deployment. The navigation link does not restrict who can read reports.
+Once a reporting API exists, configure `VUE_APP_ANALYTICS_PATH` at build time with a same-origin path such as `/reports/sales`. This example path is not deployed. The admin expects one GET request returning JSON for a reporting period selected by the server. The browser never needs an Azure key. Configure proxy routing and restrict access before deployment. The navigation link does not restrict who can read reports.
 
 ## Response fields
 
@@ -21,7 +21,7 @@ Once a reporting API exists, configure `VUE_APP_ANALYTICS_PATH` at build time wi
 
 Counts and amounts must be nonnegative integers. Missing or null optional fields mean unavailable. A zero is a measured value. An empty array means the report found no sales for that breakdown. Omit a breakdown if its source is missing. The chart uses consecutive dates only. A single date or a gap produces a table without a trend line.
 
-The following example describes an empty period for testing. It is not loaded by the app.
+This sample response represents a month with no sales. The app does not load it automatically.
 
 ```json
 {
@@ -43,4 +43,8 @@ Use the first confirmed transition to Complete (status 2). A checkout event only
 
 Multiply unit price in cents by quantity for each item. Group the results by category to answer which categories earned the most revenue. Rank products by units sold, then revenue. Average order value is total revenue divided by the fulfilled order count, rounded to the nearest cent. With no completed orders, the average is undefined.
 
-The current Go order model lacks completion timestamps and category data. The catalogue’s ID-based display categories are unsuitable for historical reporting. Event production, aggregation, persistent report storage and an API to read the results remain future work.
+## What the deployed services supply
+
+Makeline records the fulfillment time in Cosmos DB and publishes a sales event for each valid order line. Each event includes the product ID, quantity and price in cents. The [project query](https://github.com/abdullahi-17/CST8915-FInal-Project/blob/main/analytics/revenue-by-product.sql) groups the resulting records by product ID.
+
+The events omit product names and categories. The category labels in the admin come from the current catalogue mapping, so they cannot establish which category a product belonged to at the time of sale. This proposed report needs historical category data and an API that returns the response above.
