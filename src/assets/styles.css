@@ -279,3 +279,9 @@ dialog p { margin: 14px 0 24px; }
   .catalogue td:last-child { text-align: right; }
   .save-row span:empty { display: none; }
 }
+
+/* Checkout identifiers can be longer than a mobile table cell. */
+.overview th[scope="row"], .details h2, .details .feedback, .details .customer {
+  overflow-wrap: anywhere;
+}
+.overview th[scope="row"] { max-width: 18ch; }

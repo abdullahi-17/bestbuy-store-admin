@@ -1,8 +1,18 @@
 <template>
   <div class="analytics">
+    <div v-if="!configured" class="report-source">
+      <label for="report-source">Sales report</label>
+      <select id="report-source" v-model="snapshot" @change="load">
+        <option value="week">Sample week · Synthetic data</option>
+        <option value="archive">Azure record · Order #39425</option>
+      </select>
+      <span v-if="snapshot === 'week'">Seven days of simulated sales for dashboard testing.</span>
+      <span v-else>Saved Azure fulfillment record. Historical categories were not recorded.</span>
+    </div>
     <div class="period">
       <p v-if="report">
-        {{ report.startDate }} to {{ report.endDate }}
+        {{ report.startDate }}<span v-if="report.startDate !== report.endDate"> to {{ report.endDate }}</span>
+        <span v-if="report.timeZone === 'America/Toronto'"> · Toronto time</span>
         <span v-if="report.updatedAt"> · Updated <time :datetime="report.updatedAt">{{ updated }}</time></span>
       </p>
       <p v-else>Fulfilled orders · CAD</p>
@@ -14,10 +24,6 @@
       <button class="secondary" @click="load">Try again</button>
     </div>
     <template v-else>
-      <p v-if="!report" class="offline" role="status">
-        <strong>Sales reporting isn’t connected yet.</strong>
-        This report needs data from completed orders.
-      </p>
       <dl class="summary panel">
         <div v-for="metric in metrics" :key="metric.label">
           <dt>{{ metric.label }}</dt>
@@ -63,7 +69,7 @@ import { money } from '../orders'
 export default {
   components: { CategoryRevenue, RevenueTrend },
   data() {
-    return { report: null, state: 'offline', controller: null }
+    return { report: null, state: 'loading', controller: null, configured: Boolean(reportPath), snapshot: 'week' }
   },
   computed: {
     updated() {
@@ -86,7 +92,7 @@ export default {
     }
   },
   mounted() {
-    if (reportPath) this.load()
+    this.load()
   },
   beforeUnmount() {
     this.controller?.abort()
@@ -94,14 +100,19 @@ export default {
   methods: {
     money,
     async load() {
+      this.controller?.abort()
+      const controller = new AbortController()
+      this.controller = controller
       this.state = 'loading'
-      this.controller = new AbortController()
-      const timeout = setTimeout(() => this.controller.abort(), 20000)
+      this.report = null
+      const timeout = setTimeout(() => controller.abort(), 20000)
       try {
-        this.report = await readReport(this.controller.signal)
+        const report = await readReport(controller.signal, this.snapshot)
+        if (this.controller !== controller) return
+        this.report = report
         this.state = 'ready'
       } catch {
-        this.state = 'error'
+        if (this.controller === controller) this.state = 'error'
       } finally {
         clearTimeout(timeout)
       }
@@ -113,8 +124,10 @@ export default {
 <style>
 .analytics { max-width: 1240px; margin-inline: auto; overflow-wrap: anywhere; }
 .period { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; color: var(--muted); margin-bottom: 24px; }
-.offline { padding: 16px 20px; margin-bottom: 20px; background: #e8f0ff; border-left: 4px solid var(--blue); }
-.offline strong { display: block; color: var(--navy); margin-bottom: 2px; }
+.report-source { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+.report-source label { color: var(--navy); font-weight: 700; }
+.report-source select { max-width: 100%; min-height: 44px; padding: 6px 10px; border: 1px solid var(--muted); border-radius: 6px; background: white; color: var(--navy); font: inherit; }
+.report-source span { color: var(--muted); font-size: 14px; }
 .analytics .muted { color: var(--muted); font-size: 16px; letter-spacing: normal; }
 .charts { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 20px; margin-bottom: 20px; align-items: start; }
 .report-note { padding: 0 24px 24px; color: var(--muted); }

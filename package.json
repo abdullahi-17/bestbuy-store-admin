@@ -42,5 +42,13 @@
     "last 2 versions",
     "not dead",
     "not ie 11"
-  ]
+  ],
+  "overrides": {
+    "cross-spawn": "7.1.2",
+    "websocket-driver": "0.8.3",
+    "domutils": "4.1.0",
+    "postcss": "8.5.35",
+    "serialize-javascript": "7.0.3",
+    "webpack-dev-middleware": "7.4.6"
+  }
 }

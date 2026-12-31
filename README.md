@@ -1,8 +1,10 @@
-# RetailOps | Best Buy store admin
+# RetailOps | Operations dashboard
 
-Employees use this Vue 3 app to review pending orders, confirm fulfillment and manage the electronics catalogue. The dashboard shows the value of pending orders. For fulfilled sales, use the [Cosmos DB query](https://github.com/abdullahi-17/CST8915-FInal-Project/blob/main/analytics/revenue-by-product.sql). The Analytics page still needs a reporting API. The app has no authentication or role enforcement.
+[Azure Kubernetes Platform](https://github.com/abdullahi-17/CST8915-FInal-Project) · [Deployment evidence](https://github.com/abdullahi-17/bestbuy-store-admin/actions/runs/49065071420)
 
-[Dashboard design and local tests](docs/handoff.md) · [Proposed analytics response](docs/analytics.md)
+Employees use this Vue 3 app to review pending orders, confirm fulfillment and manage the electronics catalogue. The dashboard shows the value of pending orders. For fulfilled sales, use the [Cosmos DB query](https://github.com/abdullahi-17/CST8915-FInal-Project/blob/main/analytics/revenue-by-product.sql). Analytics includes a synthetic week and a separate snapshot of the saved Azure order. Both work without a reporting server. The app has no authentication or role enforcement.
+
+[Dashboard design and local tests](docs/handoff.md) · [Sales report contract](docs/analytics.md)
 
 ## Run locally
 
@@ -17,7 +19,7 @@ Use Node.js and npm in the `bestbuy-store-admin` directory. I tested the fronten
    ```
 
 3. For a fresh checkout, run `npm ci`. Start the development server with `npm run serve`. Restart it after changing environment variables.
-4. Open [Overview](http://localhost:8081/#/), [Orders](http://localhost:8081/#/orders), [Products](http://localhost:8081/#/products) or [Analytics](http://localhost:8081/#/analytics). Loading Overview or Orders asks Makeline to collect queued messages and return pending orders. Use a test environment for demos.
+4. Open [Overview](http://localhost:8081/#/), [Orders](http://localhost:8081/#/orders), [Products](http://localhost:8081/#/products) or [Analytics](http://localhost:8081/#/analytics). Refresh reads pending orders from storage. The Makeline worker collects messages separately.
 
 The included Compose file references Lab 8 images and a virtual customer. Check the image versions before using it for the electronics demo. The local Vue proxy reads the service URLs above. The container uses service names from [nginx.conf](nginx.conf).
 
@@ -33,8 +35,14 @@ curl -i http://localhost:8081/health
 
 The build writes static files to `dist/`. Run the health check while the server is running. A successful response confirms the admin server is responding. Verify each backend separately.
 
+## Developer checks
+
+For a fresh checkout, run `npm ci` first. Copy [the example](.env.example) to `.env.local` only if you do not already have one. Run `make check` to verify this service and `make run` to start it with the settings above. Run `make compose-check` to validate the Compose configuration without starting containers.
+
 ## Deployment and project credits
 
-A push to main runs the [deployment workflow](.github/workflows/deploy.yaml). It publishes a Docker image tagged with the commit hash, updates store-admin in the retailops namespace and waits for AKS to finish the rollout. [View the recorded deployment](https://github.com/abdullahi-17/bestbuy-store-admin/actions/runs/49057244931).
+[Service CI](.github/workflows/ci.yaml) runs on pull requests targeting main, pushes to main and manual verification. It scans the source, dependency locks and Dockerfile, runs the local checks, then builds and scans a Docker image on the runner. The image stays on the runner.
 
-I adapted the Lab 8 Algonquin Pet Store code for the CST8915 Best Buy project. The [project report](https://github.com/abdullahi-17/CST8915-FInal-Project#starter-code-and-ai-use) links the starter versions and describes how I used ChatGPT and Codex for development, testing and documentation.
+[Publish and deploy](.github/workflows/deploy.yaml) is manual. It requires main, explicit confirmation, the repository variable `ENABLE_AKS_DEPLOY=true` and a successful verification job. The rebuilt release image must pass a second scan before Docker Hub login. Leave the variable unset for the retired Azure environment. The recorded deployment above predates this change.
+
+I adapted the Algonquin Pet Store starter code for CST8915. See [starter versions and AI assistance](https://github.com/abdullahi-17/CST8915-FInal-Project#starter-code-and-ai-use) for the original sources and my contributions.

@@ -7,14 +7,14 @@ I developed the dashboard on `feature/admin-dashboard` in `bestbuy-store-admin`.
 1. Open Overview. Explain that pending value is the sum of quantities multiplied by the recorded unit prices. It is work waiting for fulfillment. The five rows follow the service’s order because the records have no timestamps.
 2. Find a test order by ID in Orders. Filter by quantity, review the line totals and cancel the confirmation dialog first. If you are authorized to complete the test order, capture its details before confirming.
 3. Open Products. Show how the admin loads a product from Rust and displays its photo locally. Open Edit product and cancel to leave the catalogue unchanged.
-4. Open Analytics. Explain why a pending order cannot count as a sale. The category chart ranks fulfilled revenue. Live rankings require completion events and a reporting endpoint.
+4. Open Analytics and compare the synthetic week with saved order 39425. Explain why a pending order contributes no revenue and why the Azure record omits categories.
 
 ## Implementation decisions
 
 - The navy sidebar, compact tables and mobile menu follow the approved Operations Workspace design. Vue Router uses hash URLs so refreshing `/#/products` requests the app root. A GET to `/products` still returns JSON. Plain history URLs would require coordinated page paths and an Nginx fallback.
 - The admin uses relative API requests. The Vue development proxy passes through upstream status codes and returns 502 on connection failures. The existing Nginx configuration and health endpoint remain unchanged.
 - Makeline returns pending orders only. The UI labels 0 as Pending, 1 as Processing and 2 as Complete. It sends the full order with status 2 to `PUT /makeline/order`, disables repeat submission and reads the order back by ID. The local queue removes it after the service confirms completion. After an uncertain result, check the saved status before retrying.
-- The product form uses GET by ID, POST for creation and PUT for edits. It retains the draft on a failed save. The admin maps storefront image paths to its own `/catalogue/` directory for display. Rust currently stores edits in memory, so they may disappear after a restart.
+- The product form uses GET by ID, POST for creation and PUT for edits. It retains the draft on a failed save. The admin maps storefront image paths to its own `/catalogue/` directory for display. The updated Rust service saves local edits to a snapshot. Container replacement requires persistent storage.
 - Product IDs 1 through 12 use the storefront’s category mapping. Other products fall back to Other unless a category is supplied. Historical reporting needs the category recorded at sale time.
 - The [reporting contract](analytics.md) separates unavailable fields, measured zeroes and empty results. The admin has no reporting API or role-based access control.
 
@@ -54,7 +54,7 @@ These optional checks cover the dashboard. Keep credentials and customer data ou
 - [ ] Capture the electronics catalogue and a successful test edit after reloading the saved product. Use a disposable test record.
 - [ ] Check keyboard and screen-reader navigation, announcements and focus restoration. Capture the narrow layout at actual 200% browser zoom.
 - [ ] Build and run the container with its service names resolvable. Capture the running image, port 8081 health response and a successful proxied request. Repeat against the Kubernetes deployment before removing resources.
-- [ ] Once reporting exists, capture the period, category totals and source records used to verify them. Label simulated previews clearly.
+- [x] Captured both offline reports on desktop and mobile. The platform reporting guide links the screenshots and source records.
 
 ## AI assistance during the dashboard redesign
 

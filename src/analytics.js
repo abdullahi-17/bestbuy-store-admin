@@ -1,5 +1,9 @@
 // Only a same-origin reporting path can be configured in the browser build.
 export const reportPath = process.env.VUE_APP_ANALYTICS_PATH || ''
+export const snapshots = {
+  week: '/reports/sample-week.json',
+  archive: '/reports/order-39425.json'
+}
 
 function count(value) {
   return Number.isSafeInteger(value) && value >= 0
@@ -30,14 +34,24 @@ export function validateReport(report) {
         row.date >= report.startDate && row.date <= report.endDate)) {
     throw new Error('Invalid sales report')
   }
+  for (const list of [report.products, report.daily, report.categories]) {
+    if (list && report.revenueCents != null &&
+        list.reduce((sum, row) => sum + row.revenueCents, 0) !== report.revenueCents) {
+      throw new Error('Sales breakdown disagrees with revenue')
+    }
+  }
+  if (report.fulfilledOrders === 0 && report.revenueCents > 0) {
+    throw new Error('Revenue requires a fulfilled order')
+  }
   return report
 }
 
-export async function readReport(signal) {
-  if (!reportPath.startsWith('/') || new URL(reportPath, location.origin).origin !== location.origin) {
+export async function readReport(signal, snapshot) {
+  const path = reportPath || snapshots[snapshot]
+  if (typeof path !== 'string' || !path.startsWith('/') || new URL(path, location.origin).origin !== location.origin) {
     throw new Error('Invalid reporting path')
   }
-  const response = await fetch(reportPath, { signal, cache: 'no-store' })
+  const response = await fetch(path, { signal, cache: 'no-store', redirect: 'error' })
   if (!response.ok) throw new Error('Sales report unavailable')
   return validateReport(await response.json())
 }

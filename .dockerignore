@@ -5,3 +5,10 @@
 .env.*
 !.env.example
 .git
+.github
+**/.npmrc
+**/*.pem
+**/*.key
+**/kubeconfig
+**/.env
+**/.env.*

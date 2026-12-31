@@ -1,0 +1,88 @@
+{
+  "currency": "CAD",
+  "startDate": "2026-12-07",
+  "endDate": "2026-12-13",
+  "timeZone": "America/Toronto",
+  "revenueCents": 888984,
+  "fulfilledOrders": 7,
+  "daily": [
+    {
+      "date": "2026-12-07",
+      "revenueCents": 162997
+    },
+    {
+      "date": "2026-12-08",
+      "revenueCents": 139999
+    },
+    {
+      "date": "2026-12-09",
+      "revenueCents": 0
+    },
+    {
+      "date": "2026-12-10",
+      "revenueCents": 214996
+    },
+    {
+      "date": "2026-12-11",
+      "revenueCents": 67996
+    },
+    {
+      "date": "2026-12-12",
+      "revenueCents": 269997
+    },
+    {
+      "date": "2026-12-13",
+      "revenueCents": 32999
+    }
+  ],
+  "products": [
+    {
+      "productId": 4,
+      "name": "PlayStation 5",
+      "units": 5,
+      "revenueCents": 324995
+    },
+    {
+      "productId": 7,
+      "name": "Apple AirPods Pro",
+      "units": 4,
+      "revenueCents": 125996
+    },
+    {
+      "productId": 9,
+      "name": "JBL Flip 6",
+      "units": 4,
+      "revenueCents": 67996
+    },
+    {
+      "productId": 1,
+      "name": "Apple MacBook Air M4",
+      "units": 2,
+      "revenueCents": 279998
+    },
+    {
+      "productId": 10,
+      "name": "Samsung 55-inch QLED TV",
+      "units": 1,
+      "revenueCents": 89999
+    }
+  ],
+  "categories": [
+    {
+      "category": "Audio",
+      "revenueCents": 193992
+    },
+    {
+      "category": "Computers",
+      "revenueCents": 279998
+    },
+    {
+      "category": "Gaming",
+      "revenueCents": 324995
+    },
+    {
+      "category": "Televisions",
+      "revenueCents": 89999
+    }
+  ]
+}

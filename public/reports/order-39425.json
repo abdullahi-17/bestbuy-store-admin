@@ -1,0 +1,29 @@
+{
+  "currency": "CAD",
+  "startDate": "2026-12-12",
+  "endDate": "2026-12-12",
+  "timeZone": "America/Toronto",
+  "revenueCents": 269997,
+  "fulfilledOrders": 1,
+  "daily": [
+    {
+      "date": "2026-12-12",
+      "revenueCents": 269997
+    }
+  ],
+  "products": [
+    {
+      "productId": 4,
+      "name": "PlayStation 5",
+      "units": 2,
+      "revenueCents": 129998
+    },
+    {
+      "productId": 1,
+      "name": "Apple MacBook Air M4",
+      "units": 1,
+      "revenueCents": 139999
+    }
+  ],
+  "updatedAt": "2026-12-13T04:14:55.100Z"
+}
