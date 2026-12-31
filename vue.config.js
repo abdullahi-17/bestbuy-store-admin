@@ -7,6 +7,13 @@ const MAKELINE_SERVICE_URL = (process.env.VUE_APP_MAKELINE_SERVICE_URL || "http:
 
 module.exports = defineConfig({
   transpileDependencies: true,
+  chainWebpack(config) {
+    // Webpack's HTML plugin cannot require the ESM-only minifier.
+    config.plugin('html').tap(options => {
+      options[0].minify = false
+      return options
+    })
+  },
   devServer: {
     port: 8081,
     host: '0.0.0.0',

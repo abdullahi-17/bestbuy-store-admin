@@ -49,6 +49,7 @@
     "domutils": "4.1.0",
     "postcss": "8.5.35",
     "serialize-javascript": "7.0.3",
-    "webpack-dev-middleware": "7.4.6"
+    "webpack-dev-middleware": "7.4.6",
+    "html-minifier-terser": "npm:html-minifier@5.8.6"
   }
 }
